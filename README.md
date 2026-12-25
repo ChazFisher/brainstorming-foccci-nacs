@@ -154,8 +154,17 @@ Proposal: specify the CAN interface (`PowerPathRequest` / `PowerPathFeedback`) i
 ### 4.2 Proximity Pilot
 
 - Foccci 5.x with `ppvariant = 4` (330 Ω pull-up to 5 V via diode, 2.7 kΩ pull-down in the inlet) already matches the J1772 vehicle-side circuit. If the inlet has no 2.7 kΩ pull-down, it has to be added (or use the internal R60 3.3 kΩ option, `ppvariant = 5`, close to the J1772 value **[verify]**).
+- #### Verification - Chaz Fisher
+- J3400 Section 7 and Figure 3 calls for the same 330 Ω pull-up in the vehicle electronics, and 2.7 kΩ pull-down in the vehicle inlet port.
+- #### End Verification 
 - Expected PP resistances: about 150 Ω (plug latched), about 480 Ω (150 Ω + 330 Ω, button pressed), open (no plug) **[verify]**.
+  #### Verification - Chaz Fisher
+  J3400 Section 7 and Figure 4 calls for the same 150 Ω resistor when the pushbutton (S3B) is not pressed. Pushing S3B removes a short across a series 330 Ω resistor, resulting the the same 480 Ω  resistance. However, note that S3B is only required for an AC EVSE. For DC EVSE, Figure 6 shows a 'Stop Request' button connecting directly from the supply connector (handle) to the EVSE, with no effect on the Proximity signal.
+  #### End Verification
 - Possible conflict: wakeup via PP (jumper JP3) needs "no pull-down in the charge port" according to the wiki, but the J1772 circuit has a 2.7 kΩ pull-down. To be checked: is PP wakeup possible, or do we use CP or the WAKEUP pin for wakeup?
+  #### Comment - Chaz Fisher
+  Based on the J3400 standard calling for the same pull-down as the J1772 circuit requirement, PP wakeup appears to not be possible.
+  #### End Comment
 
 ### 4.3 Control Pilot
 
@@ -169,6 +178,10 @@ The CP circuit (1k3 resistor for state C, diode, PWM measurement, PLC coupling) 
 ### 4.5 Temperature sensors
 
 NACS inlets have temperature sensors at the power pins (type NTC or PT1000 depends on the inlet **[verify]**). Clara supports 3 sensors, NTC or PT1000. As the pins are shared, the same sensors protect AC and DC.
+
+#### Verification - Chaz Fisher
+J3400 section 5.1.2.9 states, "SAE J3400 inlets shall have temperature sending for each DC power contact. Functional compliance is verified by a vehicle manufacturer-defined test which provides interoperable thermal sensing functions for use with compliance connector assemblies under 10.5.3 and Figure 17." Nowhere in the standard is the implementation (NTC or PT1000) specified. This will come down to investigating specific inlet designs - more work is needed here.
+#### End Verification
 
 ### 4.6 Connector lock
 
@@ -196,6 +209,9 @@ Only one vehicle-side CP circuit and one vehicle-side PP circuit may be connecte
 
 1. **PP decoding for J1772/J3400.** Today `CableCurrentLimit` uses IEC coding (1.5 kΩ = 13 A, 680 Ω = 20 A, 220 Ω = 32 A, 100 Ω = 63 A). For NACS we need a mode which decodes "latched" (≈150 Ω) and "button pressed" (≈480 Ω), and which uses the cable current limit only from CP. With the current code, 150 Ω gives `CableCurrentLimit = 0`.
 2. **Reaction to the PP button.** When the button is pressed (the user wants to unplug), AC and DC current must be ramped down and charging stopped fast **[verify the required timing in J1772/J3400]**.
+#### Verification - Chaz Fisher
+No timing requirement for response to a "Stop Request' button is specified in J3400.
+#### End Verification
 3. **AC/DC path switching and interlock.** New logic: AC relay output (or CAN signal for option C), mutual exclusion with the DC contactors, welding check of both paths. For option E: control of the selector output, switching only with SW1/SW2 off, plausibility check of the selector position (inlet voltage before state C, or a feedback input), and economizer duty per path.
 4. **AC temperature derating.** For DC, Clara reduces the requested current via `TempLimitedCurrent`. For AC, the reduced current must go to the OBC via CAN **[check if this already exists]**.
 5. **Wakeup strategy** depending on the PP circuit (see 4.2).
@@ -209,14 +225,28 @@ Only one vehicle-side CP circuit and one vehicle-side PP circuit may be connecte
 
 ## 6. Charger compatibility and authorization (to clarify)
 
+#### Comment - Chaz Fisher
+For the forseeable future, the focus should be on making the FOCCCI compatible with non-Tesla chargers that are moving to the J3400 standard, and not on Tesla Superchargers. The Supercharger network acts as a closed ecosystem in North America, only open to other OEMs by agreement between Tesla and each OEM individually. Without some way of "spoofing" that the FOCCCI-equipped car is actually from a supported OEM, no Supercharger will currently work with the FOCCCI. However, 3rd-party charging networks, including Ionna, Electrify America, EV Go, and others are slowly moving from CCS1 to J3400. These providers are a more fruitful target than Tesla Superchargers.
+#### End Comment
+
 - Which protocol do Tesla Superchargers (V3/V4, North America) choose at a native NACS cable, DIN 70121 or ISO 15118-2 (external payment)? Clara can offer both (`V2gProtocols`). **[verify]**
+  #### Comment - Chaz Fisher
+  Tesla Superchargers in North America do not have any external payment option. The vehicle is identified by the supercharger, presumably by MAC address, and this is associated with a specific vehicle and user. Note that Tesla has only gradually been opening the Supercharger network to other OEMs on a manufacturer-by-manufacturer schedule. Unless the FOCCCI somehow "spoofs" the identification to look like an approved OEM, the Supercharger network itself would be off-limits. This question can be deferred until a later date.
+  #### End Comment
 - V2 Superchargers are not opened for non-Tesla vehicles **[verify]**.
+  #### Comment - Chaz Fisher
+  While Tesla has not formally stated that V2 superchargers are not open to non-Tesla vehicles, it is clear from the way their web site categorizes some chargers at "Tesla-only" that older chargers are not compatible with non-Teslas. Pre-V3, Superchargers used CAN protocol over the CP pin, rather than the PLC modem used by CCS. Given that a FOCCCI-equipped conversion would not be recognized as a "valid manufacturer" by an Tesla Supercharger, this is a non-issue.
+  #### End Comment
 - Session start for a non-Tesla vehicle: Tesla app (choose the stall) or Plug & Charge (needs ISO 15118-2 and certificates). Does Autocharge (EVCCID = MAC) play a role?
 - Voltage range: V3 up to about 500 V, V4 cabinets up to about 1000 V **[verify]**. Relevant for the battery voltage of the target vehicle.
 
 ## 7. Alternative without new development
 
 A CCS1 inlet with a NACS→CCS1 adapter works with today's Foccci/Clara (DC). A J1772 AC charger with a NACS-to-J1772 adapter works today on a CCS1 inlet. A native NACS inlet saves the adapter but needs the points above.
+
+#### Comment - Chaz Fisher
+Agreed. I believe that the community should consider whether choosing the **Option C** listed in section 4.1 above would be preferable, at least in the near term, to a spin of the FOCCCI hardware. It may be that revision of the Zombieverter FOCCCI implementation code to support a set of AC contactors is a better use of the community's resources at this time.
+#### End Comment
 
 ## 8. Result of the concept: next Foccci hardware version
 
