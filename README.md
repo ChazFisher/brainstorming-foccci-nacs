@@ -73,6 +73,15 @@ Requirements (see the note on Tesla OBCs below):
 
 Note: In the forum thread [NACS Inlet Port options](https://openinverter.org/forum/viewtopic.php?t=3978), asavage states that Tesla Gen1 OBCs tolerate HVDC on their AC input, and that Tesla cars have no contactors between charge port and OBC. This is based on the service manual, not on a measurement, and others in the thread disagree. If true, requirement 1 could be relaxed for such OBCs (the insulation test still needs checking). **[verify]**
 
+#### Verification - Chaz Fisher
+The Tesla document issued in 2022, 'North American Charging Standard - AC/DC Pin Sharing Appendix,' shows the basic HV architecture with the onboard AC charger inputs connected directly to the NACS power input pins without any interposing contactors. Section 3.1 of this document states,"Tesla's implementation has the AC input of the on-board charger directly connected to the fast charge link. With this implementation, DC high voltage will be applied to the AC input of the on-board charger whenever DC fast charging is active." ... "If the on-board charger cannot meet this voltage withstand requirement, an alternative option is to separate the on-board charger from the fast charge link using relays or contactors."
+
+For Teslas built for the North American market during 2020-2022 (the date of the referenced Tesla document), some OBCs were damaged by the isolation test, when connected to chargers capable of the full 1000 VDC in IEC-61851. This is because according to the IEC specification, isolation test voltage was dependent upon the EVSE max voltage rating, not the rating of the attached vehicle. Tesla Supercharges, at least through V3, are rated only 50 500 VDC. Tesla updated their OBC design in the interim, adopting the language in section 3.1 of the AC/DC Appendix stating, "The maximum DC voltage that the on-board charger must withstand can be derived as the greater of maximum pack voltage and maximum voltage seen during the DC charging external isolation check."
+
+Note that J3400 is silent on the specific implementation, and instead defers to ISO 5474-1. J3400 Section 6.4.2.1 has the following NOTE: "The ISO 5474 series gives requirements for EV electrical safety while conductively connected to an EVSE, including requirements on latching, **AC/DC contact sharing**, insulation coordination, and fault protection."
+
+#### End Verification
+
 Foccci today has two contactor drivers (SW1, SW2). Clara uses them for the two DC contactors (switched on one after the other, 300 ms apart, with economizer PWM). There is no third output for an AC relay.
 
 Options:
